@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SECRETARIO
+  BEDEL
+  COORDINADOR
+}
+
+enum EstadoTitulo {
+  ENTREGADO
+  EN_TRAMITE
+  ADEUDA
+}
+
+enum CondicionCursado {
+  CURSA
+  RECURSANTE
+}
+
+enum EstadoMateria {
+  CURSANDO
+  REGULAR
+  PROMOCIONADO
+  LIBRE
+  CONDICIONAL
+  APROBADO
+}
+
+model User {
+  id                        String        @id @default(cuid())
+  nombre                    String
+  email                     String        @unique
+  password                  String
+  role                      Role          @default(BEDEL)
+  activo                    Boolean       @default(true)
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+  inscripcionesActualizadas Inscripcion[]
+  alumnosRevisados          Alumno[]
+  matriculas          Matricula[]
+}
+
+model Carrera {
+  id       String    @id @default(cuid())
+  nombre   String    @unique
+  materias Materia[]
+  alumnos  Alumno[]
+}
+
+model Materia {
+  id            String        @id @default(cuid())
+  nombre        String
+  curso         Int
+  cohorte       Int           @default(2026)
+  carreraId     String
+  carrera       Carrera       @relation(fields: [carreraId], references: [id])
+  inscripciones Inscripcion[]
+
+  @@unique([nombre, carreraId, cohorte])
+}
+
+model Alumno {
+  id                  String        @id @default(cuid())
+  nombre              String
+  apellido            String
+  dni                 String        @unique
+  cuil                String        @unique
+  lugarNacimiento     String
+  fechaNacimiento     DateTime?
+  genero              Genero        @default(NO_INFORMA)
+  anioMatricula       Int           @default(2026)
+  cohorte             Int
+  curso               Int
+  tituloSecundario    EstadoTitulo  @default(ADEUDA)
+  actaNacimiento      Boolean       @default(false)
+  tieneObraSocial     Boolean       @default(false)
+  obraSocialDetalle   String?
+  cobraAsignacion     Boolean       @default(false)
+  tieneDiscapacidad   Boolean       @default(false)
+  discapacidadDetalle String?
+  fotoCarnetUrl       String?
+  actaNacimientoUrl   String?
+  legajoRevisado      Boolean       @default(false)
+  fechaRevision       DateTime?
+  observaciones       String?
+  revisadoPorId       String?
+  revisadoPor         User?         @relation(fields: [revisadoPorId], references: [id], onDelete: SetNull)
+  carreraId           String
+  carrera             Carrera       @relation(fields: [carreraId], references: [id])
+  inscripciones       Inscripcion[]
+  matriculas          Matricula[]
+  activo              Boolean       @default(true)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+model Inscripcion {
+  id               String           @id @default(cuid())
+  cicloLectivo     Int
+  condicion        CondicionCursado @default(CURSA)
+  estado           EstadoMateria    @default(CURSANDO)
+  notaFinal        Float?
+  fechaAprobacion  DateTime?
+  libroFolio       String?
+  alumnoId         String
+  alumno           Alumno           @relation(fields: [alumnoId], references: [id], onDelete: Cascade)
+  materiaId        String
+  materia          Materia          @relation(fields: [materiaId], references: [id])
+  actualizadoPorId String?
+  actualizadoPor   User?            @relation(fields: [actualizadoPorId], references: [id], onDelete: SetNull)
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([alumnoId, materiaId, cicloLectivo])
+}
+
+enum Genero {
+  FEMENINO
+  MASCULINO
+  OTRO
+  NO_INFORMA
+}
+
+model Matricula {
+  id              String   @id @default(cuid())
+  anio            Int
+  curso           Int
+  pagada          Boolean  @default(true)
+  comprobante     String?
+  fechaPago       DateTime @default(now())
+  alumnoId        String
+  alumno          Alumno   @relation(fields: [alumnoId], references: [id], onDelete: Cascade)
+  registradoPorId String?
+  registradoPor   User?    @relation(fields: [registradoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([alumnoId, anio])
+}
